@@ -25,7 +25,7 @@ python3 -m verl_omni.trainer.main_omni \
     actor_rollout_ref.model.lora_rank=0 \
     actor_rollout_ref.model.enable_gradient_checkpointing=true \
     actor_rollout_ref.model.use_remove_padding=true \
-    actor_rollout_ref.actor.freeze_vision_tower=true \
+    +actor_rollout_ref.model.override_config.freeze_modality_towers=true \
     actor_rollout_ref.actor.strategy=fsdp2 \
     actor_rollout_ref.actor.optim.lr=3e-6 \
     actor_rollout_ref.actor.optim.clip_grad=1.0 \

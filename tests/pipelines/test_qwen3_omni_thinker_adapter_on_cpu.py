@@ -114,6 +114,28 @@ def test_configure_model_enables_ascend_fusions_only_when_requested(monkeypatch,
     assert enable_text_fusions.call_args_list == ([call()] if enabled else [])
 
 
+@pytest.mark.parametrize("freeze", [False, True])
+def test_fsdp_modality_towers_are_opt_in(freeze: bool) -> None:
+    """Freeze both encoders without changing text backbone or output head gradients."""
+    thinker = SimpleNamespace(
+        audio_tower=nn.Sequential(nn.Linear(2, 2), nn.Linear(2, 2)),
+        visual=nn.Linear(2, 2),
+        model=nn.Linear(2, 2),
+        lm_head=nn.Linear(2, 2),
+        forward=Mock(),
+        get_input_embeddings=Mock(),
+        set_input_embeddings=Mock(),
+    )
+    overrides = {"freeze_modality_towers": True} if freeze else {}
+    Qwen3OmniThinkerAdapter.configure_model(
+        SimpleNamespace(thinker=thinker), SimpleNamespace(override_config=overrides, true_on_policy=False)
+    )
+    for tower in (thinker.audio_tower, thinker.visual):
+        assert all(param.requires_grad != freeze for param in tower.parameters())
+    for layer in (thinker.model, thinker.lm_head):
+        assert all(param.requires_grad for param in layer.parameters())
+
+
 def test_prepare_megatron_config_rejects_ascend_grouped_mm():
     model_config = SimpleNamespace(override_config={"experts_implementation": "ascend_grouped_mm"})
 
