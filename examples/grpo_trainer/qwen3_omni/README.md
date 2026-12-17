@@ -13,6 +13,17 @@ Install the [GPU stack](../../../docs/start/install.md) with the audio, omni and
 commands below from the repository root. Set `MODEL_PATH` to a local Qwen3-Omni-30B-A3B-Instruct
 snapshot including `chat_template.json`.
 
+For Megatron, first prepare a Thinker-only checkpoint in a **new directory**. The full Instruct
+index mixes Thinker and Talker tensors in a single shard. Bridge exports only Thinker weights
+and cannot finish strict export of that mixed shard. Keep the source available to all workers
+because the converter symlinks complete Thinker shards. It rewrites only mixed shards.
+
+```bash
+python examples/grpo_trainer/qwen3_omni/prepare_thinker_checkpoint.py \
+    --source "$MODEL_PATH" --output "$PWD/qwen3-omni-thinker"
+export MODEL_PATH="$PWD/qwen3-omni-thinker"
+```
+
 The default policy also needs Transformer Engine, Megatron-Core and Megatron-Bridge with
 Qwen3-Omni audio input and weight export support. See the [Megatron dependency notes](../../gspo_trainer/qwen3_omni/README.md#environment-and-data)
 before selecting versions. The repository pins alone are insufficient. Set `POLICY_BACKEND=fsdp2`
