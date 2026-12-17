@@ -241,6 +241,18 @@ def test_native_megatron_adapter_dispatch_and_forward_binding(monkeypatch):
     assert not hasattr(engine, "_forward_model")
     assert not hasattr(engine, "_input_adapters")
 
+    def check_logits_binding(*args, logits_processor, **kwargs):
+        inspect.signature(logits_processor).bind(torch.empty(0), label=ids, temperature=batch["temperature"])
+        return logits_processor.keywords["score_centering"]
+
+    engine.model_forward = check_logits_binding
+    for enabled in (False, True):
+        events.clear()
+        if enabled:
+            batch["score_centering"] = True
+        centered, _ = engine.forward_step(iter([batch]), model, None, postprocess)
+        assert centered is enabled
+
     events.clear()
     engine.fail_after_prepare = True
     with pytest.raises(RuntimeError, match="forward failed"):

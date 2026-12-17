@@ -4,14 +4,47 @@ Last updated 2026-12-17
 
 A pivot ends just before one assistant generation. Each sample keeps the recordings, previous replies,
 tool definitions, and receipts visible at that point. Rollout generates a single reply, a tool call,
-or both. No tool is executed. The full Thinker language model trains with FSDP2, with the audio and
-vision towers frozen. This recipe uses the Instruct checkpoint's default generation prompt.
+or both. No tool is executed. Megatron-Core trains all Thinker language model parameters by default.
+The audio and vision towers stay frozen. The recipe uses the Instruct checkpoint's default generation prompt.
 
 ## Inputs
 
 Install the [GPU stack](../../../docs/start/install.md) with the audio, omni and fa2 extras. Run the
 commands below from the repository root. Set `MODEL_PATH` to a local Qwen3-Omni-30B-A3B-Instruct
 snapshot including `chat_template.json`.
+
+The default policy also needs Transformer Engine, Megatron-Core and Megatron-Bridge with
+Qwen3-Omni audio input and weight export support. See the [Megatron dependency notes](../../gspo_trainer/qwen3_omni/README.md#environment-and-data)
+before selecting versions. The repository pins alone are insufficient. Set `POLICY_BACKEND=fsdp2`
+to use FSDP2 with the standard GPU stack. The two backends use separate default checkpoint
+directories. When setting `OUTPUT_DIR` manually, use a fresh directory for each backend.
+
+The development stack used Bridge `c9451327`, Megatron-Core `d6679f488`, Transformer Engine
+2.20.2 and PyTorch 2.14.0 (CUDA 13). It needed two local compatibility changes in verl
+`f4fb2b63`. Use MCore's native activation checkpoint backward when `CheckpointFunction`
+comes from `activation_policy`, and use the concrete V1 and V2 FSDP classes in wrapper type
+checks since `FullyShardedDataParallel` is a factory. With Transformers 5.18, the development
+Bridge also needed its unrelated MuseSpark registration disabled. These changes are external
+to the launcher. Select a single cuDNN installation for both PyTorch and Transformer Engine.
+
+### Multi-clip compatibility
+
+Bridge must match each recording to its own contiguous run of audio placeholders. For example,
+two recordings with 12 and 17 tokens need counts `[12, 17]`. Bridge `c9451327` computes one
+count per batch row. In that revision's `modeling_qwen3_omni/thinker_model.py`, replace
+`expected_audio_token_counts = (input_ids == self.audio_token_id).sum(dim=1)` in the audio-only
+path with the following before running this recipe.
+
+```python
+mask = input_ids == self.audio_token_id
+edges = torch.nn.functional.pad(mask.to(torch.int32), (1, 1)).diff(dim=1)
+expected_audio_token_counts = (edges == -1).nonzero()[:, 1] - (edges == 1).nonzero()[:, 1]
+```
+
+This assumes a delimiter between clips, as emitted by the Instruct template. Combined video
+and audio inputs are outside this recipe's scope.
+
+### Input format
 
 Provide one JSON object per line. Use a unique opaque record ID and local 16 kHz WAV paths accessible
 to all workers. Replace the example paths with real recordings.
@@ -69,9 +102,12 @@ python examples/grpo_trainer/qwen3_omni/prepare_audio_pivots.py \
 bash examples/grpo_trainer/qwen3_omni/run_audio_pivot.sh
 ```
 
-The defaults request eight GPUs, eight prompts per step, four completions per prompt and three
-training steps. Provide at least 24 prompts within the 8,192-token input budget. The trainer builds
-a validation loader, so the launcher reuses the input file for that loader when `VAL_FILE` is unset.
+The default launch colocates a synchronous MCore policy (TP4, EP8, expert TP1) and vLLM-Omni
+rollout (TP4) on eight GPUs. It uses one sequence per MCore microbatch in BSHD layout and
+recomputes old log probabilities on the policy. Each of the three steps samples four completions
+of up to 512 tokens for each of eight prompts. Provide at least 24 prompts within the 8,192-token
+input budget. The trainer builds a validation loader, so the launcher reuses the input file
+for that loader when `VAL_FILE` is unset.
 Validation stays disabled. Set a held-out `VAL_FILE` before enabling it.
 
 To try GSPO with the same group-relative advantages, append these Hydra overrides to the launch command.

@@ -76,6 +76,7 @@ class OmniMegatronEngine(MegatronEngineWithLMHead):
             calculate_entropy=calculate_entropy,
             distillation_use_topk=distillation_use_topk,
             distillation_only=distillation_only,
+            score_centering=tu.get_non_tensor_data(batch, key="score_centering", default=False),
             logits_processor_func=logits_processor_func,
             batch=batch,
             data_format="bshd",
