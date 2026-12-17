@@ -104,7 +104,10 @@ bash examples/grpo_trainer/qwen3_omni/run_audio_pivot.sh
 
 The default launch colocates a synchronous MCore policy (TP4, EP8, expert TP1) and vLLM-Omni
 rollout (TP4) on eight GPUs. It uses one sequence per MCore microbatch in BSHD layout and
-recomputes old log probabilities on the policy. Each of the three steps samples four completions
+recomputes old log probabilities on the policy. The MCore recipe uses Transformer Engine's
+precision-aware Adam with BF16 moments and FP32 gradient accumulation. On eight 80 GB H100s
+the FP32 moments exhausted memory during the first optimizer step, even with optimizer offload.
+Each of the three steps samples four completions
 of up to 512 tokens for each of eight prompts. Provide at least 24 prompts within the 8,192-token
 input budget. The trainer builds a validation loader, so the launcher reuses the input file
 for that loader when `VAL_FILE` is unset.

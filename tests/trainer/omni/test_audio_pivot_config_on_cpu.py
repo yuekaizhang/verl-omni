@@ -58,6 +58,10 @@ def test_audio_pivot_policy(backend):
     engine = policy.actor.megatron
     assert policy.model.model_type == "omni_model"
     assert engine.use_mbridge
+    optimizer = policy.actor.optim
+    assert optimizer.use_precision_aware_optimizer
+    assert optimizer.exp_avg_dtype == optimizer.exp_avg_sq_dtype == "bf16"
+    assert optimizer.main_grads_dtype == "fp32"
     assert not policy.model.use_remove_padding and not engine.use_remove_padding
     assert not policy.actor.use_dynamic_bsz and policy.actor.ppo_micro_batch_size_per_gpu == 1
     assert not policy.actor.use_rollout_log_probs and not config.algorithm.rollout_correction.bypass_mode

@@ -348,7 +348,7 @@ class TrainingWorker(Worker, DistProfilerExtension):
             final_metrics = metrics
         final_metrics["loss"] = loss
         if grad_norm is not None:
-            final_metrics["grad_norm"] = grad_norm
+            final_metrics["grad_norm"] = grad_norm.item() if isinstance(grad_norm, torch.Tensor) else grad_norm
         if lr is not None:
             final_metrics["lr"] = lr
 

@@ -23,6 +23,9 @@ case "$POLICY_BACKEND" in
             actor_rollout_ref.actor.use_rollout_log_probs=false
             actor_rollout_ref.actor.ppo_micro_batch_size_per_gpu=1
             actor_rollout_ref.actor.use_dynamic_bsz=false
+            actor_rollout_ref.actor.optim.use_precision_aware_optimizer=true
+            actor_rollout_ref.actor.optim.exp_avg_dtype=bf16
+            actor_rollout_ref.actor.optim.exp_avg_sq_dtype=bf16
             actor_rollout_ref.actor.megatron.use_remove_padding=false
             actor_rollout_ref.actor.megatron.tensor_model_parallel_size=4
             actor_rollout_ref.actor.megatron.expert_model_parallel_size=8
