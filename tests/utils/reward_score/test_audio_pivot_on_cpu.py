@@ -67,11 +67,26 @@ def test_ordered_history() -> None:
 
 
 @pytest.mark.parametrize(
-    "bad", ["", CALL * 2, "<think>partial", "<tool_call>{}</tool_call>", CALL[:-1], CALL.replace('{"id":7}', "[]")]
+    "bad",
+    [
+        "",
+        CALL * 2,
+        "<think>partial",
+        "<think>a<think>b</think>done",
+        "<tool_call>{}</tool_call>",
+        CALL[:-1],
+        CALL.replace('{"id":7}', "[]"),
+        CALL.replace('"name":', '"name":"other","name":'),
+        CALL.replace('"id":7', '"id":6,"id":7'),
+        CALL.replace("7", "NaN"),
+        CALL.replace("7", "Infinity"),
+        CALL.replace("7", "1e999"),
+    ],
 )
 def test_invalid_decisions(bad: str) -> None:
     """Invalid protocol output never reaches the grader."""
-    assert compute_score("audio_pivot", bad, "ref", {}, grader_module="missing")["score"] == 0
+    result = compute_score("audio_pivot", bad, "ref", {}, grader_module="missing")
+    assert result == {"score": 0.0, "format_valid": 0.0, "tool_call": 0.0}
 
 
 @pytest.mark.parametrize(("reply", "score"), [("hello", 1), (CALL, 0), ("hello " + CALL, 0.5)])

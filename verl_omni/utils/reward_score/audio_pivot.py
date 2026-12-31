@@ -24,19 +24,35 @@ from functools import lru_cache
 from pathlib import Path
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict:
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Duplicate tool call key")
+    return obj
+
+
+def _finite_number(token: str) -> float:
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError("Non-finite tool argument")
+    return value
+
+
 def parse_decision(response: str) -> dict:
     """Decode a visible reply and at most one tool call, ignoring a leading reasoning block."""
     text = response.strip()
     if text.startswith("<think>"):
-        _, end, text = text.partition("</think>")
-        if not end:
-            raise ValueError("Unterminated reasoning block")
+        reasoning, end, text = text.removeprefix("<think>").partition("</think>")
+        if not end or "<think>" in reasoning:
+            raise ValueError("Unterminated or nested reasoning block")
     if "<think>" in text or "</think>" in text:
         raise ValueError("Unexpected reasoning boundary")
     calls = []
     match = re.search(r"<tool_call>(.*?)</tool_call>", text, flags=re.DOTALL)
     if match:
-        function = json.loads(match.group(1))
+        function = json.loads(
+            match.group(1), object_pairs_hook=_unique_object, parse_constant=_finite_number, parse_float=_finite_number
+        )
         if not isinstance(function, dict) or set(function) != {"name", "arguments"}:
             raise ValueError("Expected a function name and arguments")
         if not isinstance(function["name"], str) or not function["name"].strip():
